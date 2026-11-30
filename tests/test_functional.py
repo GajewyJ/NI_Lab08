@@ -1,4 +1,5 @@
-from src.models import Bill, Parameters, TenantBlacklistEntry, TenantSettlement, ApartmentSettlement, Transfer
+import pytest
+from src.models import ApartmentEvent, Bill, Parameters, TenantBlacklistEntry, TenantSettlement, ApartmentSettlement, Transfer
 from src.manager import Manager
 
 
@@ -145,3 +146,32 @@ def test_transfer_valid_with_tenant_agreement():
     is_valid = manager.check_transfers_tenant()
     assert is_valid == False
 
+def test_apartment_events_report():
+    manager = Manager(Parameters())
+    manager.load_additional_data()
+    assert isinstance(manager.apartment_events, list)
+
+    manager.apartment_events = [
+        ApartmentEvent(
+            date="2025-01-10",
+            apartment="apart-polanka",
+            description="Awaria pralki",
+            solved=False
+        ),
+        ApartmentEvent(
+            date="2025-01-12",
+            apartment="apart-polanka",
+            description="Wymiana żarówki",
+            solved=True
+        )
+    ]
+
+    unsolved = manager.generate_apartment_events_report("apart-polanka")
+    assert len(unsolved) == 1
+    assert unsolved[0].description == "Awaria pralki"
+
+    all_events = manager.generate_apartment_events_report("apart-polanka", only_unsolved=False)
+    assert len(all_events) == 2
+
+    with pytest.raises(ValueError, match="Apartment key does not exist"):
+        manager.generate_apartment_events_report("nieistniejacy-klucz")
